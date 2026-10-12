@@ -285,7 +285,7 @@ tell application "Mail"
   -- Each account's own Sent folder first: one indexed lookup (seconds). The unified
   -- `sent mailbox` walk below is the slow fallback that was timing out.
   repeat with acct in (every account)
-    repeat with nm in {"Sent Items", "Sent Messages", "Sent", "Sent Mail"}
+    repeat with nm in {{"Sent Items", "Sent Messages", "Sent", "Sent Mail"}}
       try
         set orig to first message of mailbox (nm as string) of acct whose message id is {_mac_asq(mid)}
         exit repeat
