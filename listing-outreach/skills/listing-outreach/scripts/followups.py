@@ -358,7 +358,7 @@ def schedule(action):
   <key>ProgramArguments</key><array>
     <string>/usr/bin/python3</string><string>{target}</string><string>run</string>
   </array>
-  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>7</integer><key>Minute</key><integer>0</integer></dict>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
   <key>StandardOutPath</key><string>{LOG}</string>
   <key>StandardErrorPath</key><string>{LOG}</string>
 </dict></plist>
@@ -372,10 +372,10 @@ def schedule(action):
             if p.returncode != 0:
                 print(f"launchctl: {p.stderr.strip()}", file=sys.stderr)
                 return 2
-            print("Follow-ups scheduled: weekdays at 7:00 AM (runs when the Mac is awake).")
+            print("Follow-ups scheduled: weekdays at 10:00 AM (runs when the Mac is awake).")
             return 0
         if system == "Windows":
-            p = subprocess.run(["schtasks", "/Create", "/F", "/SC", "DAILY", "/ST", "07:00",
+            p = subprocess.run(["schtasks", "/Create", "/F", "/SC", "DAILY", "/ST", "10:00",
                                 "/TN", WIN_TASK, "/TR", f'"{sys.executable}" "{target}" run'],
                                capture_output=True, text=True)
             print(p.stdout.strip() or p.stderr.strip())
@@ -398,7 +398,7 @@ def schedule(action):
         on = subprocess.run(["schtasks", "/Query", "/TN", WIN_TASK], capture_output=True).returncode == 0
     else:
         on = False
-    print(f"Follow-up schedule: {'installed (weekdays 7:00 AM)' if on else 'not installed'}")
+    print(f"Follow-up schedule: {'installed (weekdays 10:00 AM)' if on else 'not installed'}")
     return 0
 
 

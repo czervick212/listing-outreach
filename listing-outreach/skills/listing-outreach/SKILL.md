@@ -43,9 +43,9 @@ drop it — don't raise it again next run.
    `{first_name}` (falls back to "there", and always "there" for shared inboxes like info@ /
    reservations@), `{tenant}`, `{listing}`. **Write it to stand on its own**: one line that
    names the space (size + what it is + where), one line with the ask for `{tenant}`. Never a
-   bare "just checking in" — on Apple Mail the original is NOT quoted underneath (Mail's quote
-   can't be scripted), and on a shared inbox the reader may never have seen the first email.
-   The flyer is re-attached to every nudge automatically. Example:
+   bare "just checking in" — on a shared inbox the reader may never have seen the first email,
+   and with `mail.followups: "apple-mail"` the original is not quoted underneath. The flyer is
+   re-attached on Graph and classic Outlook; Apple Mail nudges carry the quoted pitch instead. Example:
    "Hi {first_name}, following up on the 4,169 SF second-generation restaurant space at
    Cathedral Commons in upper NW DC. Still available. Any interest for {tenant}?"
 6. **Read receipts?** Ask, yes or no, per blast. Be straight about what they are: most
@@ -379,14 +379,17 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/listing-outreach/scripts/followups.py" sta
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/listing-outreach/scripts/followups.py" run --dry-run      # what today's run would draft
 ```
 
-The scheduled run (weekdays 7:00 AM) reads recent mail in both directions and, per recipient:
+The scheduled run (weekdays 10:00 AM) reads recent mail in both directions and, per recipient:
 confirms the original actually left (Sent folder, not draft time); logs read receipts ("Read:"
 / "Not read:" messages — never treated as replies); stops for good at any reply; and drafts the
 nudge that's due **as a reply on the original thread** — Graph via `createReply`, classic
-Outlook via `.Reply()`, Apple Mail via Mail's own `reply` (threads correctly, but Mail's
-quoted original isn't scriptable, so on Apple Mail the body is only the nudge + signature —
-which is why the nudge text must carry the pitch). The blast's flyer is re-attached to every
-nudge; `make_drafts.py` keeps a copy in `~/.listing-outreach/flyers/` the first time it runs. Nudge 2 waits until nudge 1 was actually sent. **Nothing is ever sent.** It then
+Outlook via `.Reply()`. **Apple Mail on Exchange / Microsoft 365** builds the reply on the
+server through Outlook on the web in the user's signed-in Chrome tab (`lib/lo_owa.py`:
+`createreply` + the Mail signature from `mail.signature`, original quoted underneath; Chrome ▸
+View ▸ Developer ▸ Allow JavaScript from Apple Events must be on). It lands in Mail's Drafts a
+few minutes later. Mail's own scripted `reply` loses the quoted original, so it is used only
+when `mail.followups` is `"apple-mail"` (non-Exchange accounts). Graph and classic Outlook
+re-attach the blast's flyer to every nudge (OWA replies don't — the quoted pitch says it was attached); `make_drafts.py` keeps a copy in `~/.listing-outreach/flyers/` the first time it runs. Nudge 2 waits until nudge 1 was actually sent. **Nothing is ever sent.** It then
 writes `~/.listing-outreach/followups-due.md` (and a copy at `followups.due_note` in config — a
 note the user can embed in a daily note), updates a narrow `Tracking` column on the Targets
 sheet when the workbook isn't open, and shows a notification.

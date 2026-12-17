@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .DS_Store
 scratch/
+
+# local live-send test data (real flyer + contacts)
+tests/live-send-*/

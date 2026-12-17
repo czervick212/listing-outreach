@@ -73,6 +73,35 @@ def _emlx_paths(rowids):
     return found
 
 
+def _emlx_text(path):
+    """Decoded text of an .emlx, lower-cased. The failed recipient sits in the body, and a
+    bounce Mail has re-filed (e.g. moved to Deleted Items) is often stored base64/QP-encoded,
+    so searching the raw bytes finds nothing — decode every part. An .emlx is a byte count on
+    the first line, the RFC 822 message, then an Apple plist."""
+    import email
+    from email import policy
+    raw = open(path, "rb").read()
+    head, _, rest = raw.partition(b"\n")
+    try:
+        msg_bytes = rest[:int(head.strip())]
+    except ValueError:
+        msg_bytes = raw
+    chunks = [msg_bytes.decode("utf-8", "ignore")]
+    try:
+        msg = email.message_from_bytes(msg_bytes, policy=policy.compat32)
+        for part in msg.walk():
+            if part.is_multipart():
+                continue
+            payload = part.get_payload(decode=True)
+            if payload:
+                chunks.append(payload.decode("utf-8", "ignore"))
+            elif isinstance(part.get_payload(), str):
+                chunks.append(part.get_payload())
+    except Exception:
+        pass
+    return "\n".join(chunks).lower()
+
+
 def bounced(addresses, since):
     """The subset of `addresses` (lower-cased) that bounced since `since` (epoch seconds).
     Returns None when Mail's index can't be read (not a Mac, no Full Disk Access...), so a
@@ -94,7 +123,7 @@ def bounced(addresses, since):
     out = set()
     for path in _emlx_paths(rowids).values():
         try:
-            text = open(path, "rb").read().decode("utf-8", "ignore").lower()
+            text = _emlx_text(path)
         except OSError:
             continue
         out |= {a for a in addrs if a in text}

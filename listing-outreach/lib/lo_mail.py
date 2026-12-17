@@ -359,6 +359,23 @@ def _win_followup(send, text, sender, flyer=None):
         return False, str(e)[:140]
 
 
+def _owa_followup(send, text, sender, flyer=None):
+    """Apple Mail users on Exchange / Microsoft 365: build the reply on the server through
+    Outlook on the web in Chrome, so the original is quoted underneath (lib/lo_owa.py). The
+    flyer is not re-attached — the quoted pitch says it was attached. Never sends."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import lo_owa
+    mail = _config().get("mail") or {}
+    sig = lo_owa.mail_signature_html(mail.get("signature"), sender)
+    try:
+        lo_owa.create_followup(send.get("sent_mid") or "", send["to"], text, sig)
+        return True, ""
+    except lo_owa.OwaError as e:
+        return False, str(e)[:160]
+    except Exception as e:
+        return False, str(e).replace("\n", " ")[:140]
+
+
 def _graph_followup(send, text, sender, flyer=None):
     g = _graph()
     try:
@@ -369,13 +386,17 @@ def _graph_followup(send, text, sender, flyer=None):
 
 
 # ----------------------------------------------------------------------------- API
-def backend():
-    """Which backend to use: explicit config, else Graph if set up, else the platform."""
+def _config():
     try:
         with open(os.path.join(os.path.expanduser("~"), ".listing-outreach", "config.json")) as f:
-            chosen = (json.load(f).get("mail") or {}).get("backend")
+            return json.load(f)
     except Exception:
-        chosen = None
+        return {}
+
+
+def backend():
+    """Which backend to use: explicit config, else Graph if set up, else the platform."""
+    chosen = (_config().get("mail") or {}).get("backend")
     if chosen in ("graph", "apple-mail", "outlook-com"):
         return chosen
     try:
@@ -481,7 +502,13 @@ def cleanup_drafts(subject, day, account, all_dates=False):
 def draft_followup(send, text, sender, flyer=None):
     """Draft one nudge as a reply on the original thread, flyer re-attached when given.
     Never sends. Returns (ok, err)."""
-    fn = FOLLOWERS.get(backend())
+    which = backend()
+    fn = FOLLOWERS.get(which)
+    # Apple Mail drops the quoted original on a scripted reply, so on Exchange the nudge is
+    # built through Outlook on the web instead. mail.followups = "apple-mail" keeps the old
+    # Mail-only path (non-Exchange accounts, e.g. Gmail in Mail.app).
+    if which == "apple-mail" and (_config().get("mail") or {}).get("followups") != "apple-mail":
+        fn = _owa_followup
     if not fn:
         _unsupported()
         return False, "no mail backend"
